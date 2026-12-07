@@ -22,7 +22,7 @@
 #   Do not run it on a production switch.
 #
 # Output:
-#   C:\scripts\network-crawlers\outputs\baseline-verification\
+#   C:\scripts\command-crawlers\outputs\baseline-verification\
 #
 # No external dependencies.
 
@@ -34,7 +34,7 @@ import re
 
 
 
-from network_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
+from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
 
 SCRIPT_TITLE = "VOSS Baseline Verification Discovery"
 OUTPUT_ROOT = project_output("extreme/fabric_engine")

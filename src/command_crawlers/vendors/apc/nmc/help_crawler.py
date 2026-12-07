@@ -12,7 +12,7 @@
 # reboot the NMC, or perform UPS operations.
 #
 # Output:
-#     C:\scripts\network-crawlers\outputs\apc-nmc\
+#     C:\scripts\command-crawlers\outputs\apc-nmc\
 #
 # This is a simple, fixed-list collector. It does not recursively follow
 # subcommands or dynamically parse the help output.
@@ -24,7 +24,7 @@ import re
 
 
 
-from network_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
+from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
 
 SCRIPT_TITLE = "APC NMC Command Help Collector"
 

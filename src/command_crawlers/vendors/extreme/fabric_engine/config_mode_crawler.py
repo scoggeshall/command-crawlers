@@ -35,7 +35,7 @@
 # Cleanup commands are attempted, but the configuration is never saved.
 #
 # Output:
-#   C:\scripts\network-crawlers\outputs\mode-help\
+#   C:\scripts\command-crawlers\outputs\mode-help\
 #
 # No external dependencies.
 
@@ -47,7 +47,7 @@ import re
 
 
 
-from network_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
+from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
 
 SCRIPT_TITLE = "VOSS Configuration Mode Crawler"
 

@@ -16,7 +16,7 @@
 # Only help/list requests are sent. High-impact applets are skipped.
 #
 # Output:
-#   C:\scripts\network-crawlers\outputs\ubiquiti\
+#   C:\scripts\command-crawlers\outputs\ubiquiti\
 #
 # Connection is created directly by this crawler.
 
@@ -28,7 +28,7 @@ import re
 
 SCRIPT_TITLE = "Ubiquiti BusyBox Help Collector"
 
-from network_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
+from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
 
 OUTPUT_ROOT = project_output("ubiquiti")
 

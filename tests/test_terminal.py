@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from network_crawlers.common.runtime import NativeTerminal
+from command_crawlers.common.runtime import NativeTerminal
 
 class TerminalBufferTests(unittest.TestCase):
     def setUp(self):

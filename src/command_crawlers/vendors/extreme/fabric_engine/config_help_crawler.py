@@ -23,7 +23,7 @@
 # No discovered configuration command is executed.
 #
 # Output:
-#   C:\scripts\network-crawlers\outputs\config-help\
+#   C:\scripts\command-crawlers\outputs\config-help\
 #
 # No external dependencies.
 
@@ -35,7 +35,7 @@ import re
 
 
 
-from network_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
+from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
 
 SCRIPT_TITLE = "VOSS Configuration Help Crawler"
 

@@ -26,7 +26,7 @@
 #
 # Output:
 #
-#   C:\scripts\network-crawlers\outputs\show-help\
+#   C:\scripts\command-crawlers\outputs\show-help\
 #
 # Connection supplied by the crawler configuration.
 # Read-only CLI help commands.
@@ -40,7 +40,7 @@ import re
 SCRIPT_TITLE = "VOSS Show Help Crawler"
 
 
-from network_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
+from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
 
 OUTPUT_ROOT = project_output("extreme/fabric_engine")
 

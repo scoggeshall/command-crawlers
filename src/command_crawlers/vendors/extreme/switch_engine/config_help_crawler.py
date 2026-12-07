@@ -1,7 +1,7 @@
 # $language = "python"
 # $interface = "1.0"
 
-# EXOS Show Help Crawler
+# EXOS Configuration Help Crawler
 #
 # EXOS / Switch Engine uses a flat CLI. This crawler starts at one command
 # root, recursively queries question-mark help, and follows literal options.
@@ -15,16 +15,16 @@ import datetime
 import os
 import re
 
-SCRIPT_TITLE = 'EXOS Show Help Crawler'
-OUTPUT_LEAF = 'exos-show-help'
-ROOT_COMMAND = 'show'
-OUTPUT_SUFFIX = 'show-help.txt'
 
-from network_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
+from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
 
-OUTPUT_TITLE = 'EXOS / Switch Engine Show Help Crawl'
-CONFIRMATION = 'SHOWCRAWL'
-PROMPT_TEXT = 'This recursively discovers EXOS/Switch Engine operational show-command help.\n\nIt queries show ? and discovered literal branches such as show vlan ?.\nDynamic values are recorded, not populated. No show command is executed.\n\nType SHOWCRAWL to continue.'
+SCRIPT_TITLE = 'EXOS Configuration Help Crawler'
+OUTPUT_LEAF = 'exos-config-help'
+ROOT_COMMAND = 'configure'
+OUTPUT_SUFFIX = 'config-help.txt'
+OUTPUT_TITLE = 'EXOS / Switch Engine Configuration Help Crawl'
+CONFIRMATION = 'CONFIGCRAWL'
+PROMPT_TEXT = 'This recursively discovers EXOS/Switch Engine global configuration syntax.\n\nEXOS has a flat CLI, so the crawler starts at configure ? and follows literal branches.\nDiscovered configuration commands are queried with ? and canceled with Ctrl+C; they are not executed.\n\nType CONFIGCRAWL to continue.'
 
 IDLE_SECONDS = 1
 MAX_IDLE_CHECKS = 180
@@ -33,7 +33,7 @@ AFTER_CANCEL_DELAY_MS = 100
 BETWEEN_QUERY_DELAY_MS = 50
 NORMAL_COMMAND_DELAY_MS = 300
 MAX_DEPTH = 25
-MAX_COMMANDS = 10000
+MAX_COMMANDS = 20000
 MAX_COMMAND_TOKENS = 24
 IDYES = 6
 METADATA_COMMANDS = ['show version', 'show switch']

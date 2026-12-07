@@ -1,40 +1,30 @@
 # $language = "python"
 # $interface = "1.0"
 
+# EXOS Show Help Crawler
+#
+# EXOS / Switch Engine uses a flat CLI. This crawler starts at one command
+# root, recursively queries question-mark help, and follows literal options.
+# Dynamic values are recorded but never invented or entered.
+#
+# Help queries are canceled with Ctrl+C. No discovered command is executed.
+
 import codecs
 import collections
 import datetime
 import os
 import re
 
+SCRIPT_TITLE = 'EXOS Show Help Crawler'
+OUTPUT_LEAF = 'exos-show-help'
+ROOT_COMMAND = 'show'
+OUTPUT_SUFFIX = 'show-help.txt'
 
-from network_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
+from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
 
-SCRIPT_TITLE = "EXOS Configuration Context Crawler"
-OUTPUT_LEAF = 'exos-context-help'
-CONTEXT_ROOTS = ["configure", "enable", "disable", "create", "delete", "unconfigure"]
-
-# EXOS has a flat CLI. This is the equivalent of the VOSS config-mode crawler:
-# it fills resolvable syntax placeholders with safe examples and continues ? help.
-BASELINE_VALUES = {
-    "vlan": "Default",
-    "vlan_id": "1",
-    "port": "1:1",
-    "vr": "VR-Default",
-    "area": "0.0.0.0",
-    "router_id": "192.0.2.1",
-    "ip": "192.0.2.1",
-    "ip2": "192.0.2.2",
-    "network": "192.0.2.0/24",
-    "mask": "255.255.255.0",
-    "prefix": "24",
-    "as": "65000",
-    "metric": "10",
-    "tag": "100",
-    "name": "CRAWL_TEST",
-    "mac": "02:00:00:00:00:01",
-    "domain": "example.invalid",
-}
+OUTPUT_TITLE = 'EXOS / Switch Engine Show Help Crawl'
+CONFIRMATION = 'SHOWCRAWL'
+PROMPT_TEXT = 'This recursively discovers EXOS/Switch Engine operational show-command help.\n\nIt queries show ? and discovered literal branches such as show vlan ?.\nDynamic values are recorded, not populated. No show command is executed.\n\nType SHOWCRAWL to continue.'
 
 IDLE_SECONDS = 1
 MAX_IDLE_CHECKS = 180
@@ -42,58 +32,11 @@ INITIAL_RENDER_DELAY_MS = 150
 AFTER_CANCEL_DELAY_MS = 100
 BETWEEN_QUERY_DELAY_MS = 50
 NORMAL_COMMAND_DELAY_MS = 300
-MAX_DEPTH_PER_ROOT = 25
-MAX_COMMANDS_PER_ROOT = 8000
-MAX_TOTAL_COMMANDS = 30000
+MAX_DEPTH = 25
+MAX_COMMANDS = 10000
 MAX_COMMAND_TOKENS = 24
-MAX_PLACEHOLDER_BRANCHES_PER_QUERY = 2
 IDYES = 6
 METADATA_COMMANDS = ['show version', 'show switch']
-
-
-def normalize_placeholder(token):
-    return to_text(token).strip().strip("<>[]{}|,").lower()
-
-
-def resolve_placeholder(token, command):
-    raw = normalize_placeholder(token)
-    match = re.match(r"^(\d+)-(\d+)$", raw)
-    if match:
-        low = int(match.group(1)); high = int(match.group(2))
-        return "1" if low <= 1 <= high else str(low)
-    if "port" in raw:
-        return BASELINE_VALUES["port"]
-    if "vlan_id" in raw or raw in ("vid", "vlanid"):
-        return BASELINE_VALUES["vlan_id"]
-    if "vlan" in raw:
-        return BASELINE_VALUES["vlan"]
-    if "area" in raw:
-        return BASELINE_VALUES["area"]
-    if "router" in raw and "id" in raw:
-        return BASELINE_VALUES["router_id"]
-    if raw in ("vr", "vr_name", "virtual_router") or "vr_name" in raw:
-        return BASELINE_VALUES["vr"]
-    if "mask" in raw:
-        return BASELINE_VALUES["mask"]
-    if "prefix" in raw and "length" in raw:
-        return BASELINE_VALUES["prefix"]
-    if "network" in raw:
-        return BASELINE_VALUES["network"]
-    if "ip" in raw or "address" in raw:
-        return BASELINE_VALUES["ip2"] if BASELINE_VALUES["ip"] in command else BASELINE_VALUES["ip"]
-    if raw in ("as", "asn", "as_number", "as-number") or "autonomous" in raw:
-        return BASELINE_VALUES["as"]
-    if "metric" in raw or "cost" in raw:
-        return BASELINE_VALUES["metric"]
-    if "tag" in raw:
-        return BASELINE_VALUES["tag"]
-    if "mac" in raw:
-        return BASELINE_VALUES["mac"]
-    if "domain" in raw:
-        return BASELINE_VALUES["domain"]
-    if raw in ("name", "profile", "policy", "group", "description", "string", "word", "label"):
-        return BASELINE_VALUES["name"]
-    return ""
 
 
 def Main(args=ARGS):
@@ -105,6 +48,7 @@ def Main(args=ARGS):
     if not terminal.connected:
         notify("Not connected.", SCRIPT_TITLE)
         return
+
     
     connection = terminal
     
@@ -115,23 +59,18 @@ def Main(args=ARGS):
         notify("Could not detect the EXOS/Switch Engine prompt.", SCRIPT_TITLE)
         return
 
-    preview = []
-    for key in sorted(BASELINE_VALUES.keys()):
-        preview.append("  " + key + " = " + BASELINE_VALUES[key])
     answer = confirm_prompt(
-        "This is the EXOS equivalent of the VOSS configuration-mode crawler.\n\n"
-        "EXOS uses a flat CLI, so this crawler fills resolvable placeholders and continues ? syntax help.\n\n"
-        "Example values (used only inside ? help queries, never executed):\n" + "\n".join(preview) + "\n\n"
-        "Roots: " + ", ".join(CONTEXT_ROOTS) + "\n"
-        "No discovered configuration command is executed.\n\nType CONTEXTCRAWL to continue.",
+        PROMPT_TEXT,
         SCRIPT_TITLE, "", False)
-    if answer is None or answer.strip().upper() != "CONTEXTCRAWL":
+    if answer is None or answer.strip().upper() != CONFIRMATION:
         return
 
     output_root = resolve_output_root(OUTPUT_LEAF)
     ensure_directory(output_root)
     timestamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    output_path = os.path.join(output_root, timestamp + "_" + sanitize_filename(hostname_from_prompt(prompt)) + "_context-help.txt")
+    output_path = os.path.join(
+        output_root,
+        timestamp + "_" + sanitize_filename(hostname_from_prompt(prompt)) + "_" + OUTPUT_SUFFIX)
     previous_logging = connection.logging
     previous_log_file = connection.log_path
     stats = new_stats()
@@ -140,22 +79,16 @@ def Main(args=ARGS):
     try:
         if connection.logging:
             connection.stop_log()
-        lines = [
-            "EXOS / Switch Engine Configuration Context Crawl\n",
-            "Generated: " + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S") + "\n",
-            "Prompt: " + prompt + "\n",
-            "Roots: " + ", ".join(CONTEXT_ROOTS) + "\n",
-            "Maximum depth/root: " + str(MAX_DEPTH_PER_ROOT) + "\n",
-            "Maximum commands/root: " + str(MAX_COMMANDS_PER_ROOT) + "\n",
-            "Maximum total commands: " + str(MAX_TOTAL_COMMANDS) + "\n",
-            "Maximum command tokens: " + str(MAX_COMMAND_TOKENS) + "\n",
-            "Maximum placeholder branches/query: " + str(MAX_PLACEHOLDER_BRANCHES_PER_QUERY) + "\n\n"
-            "Example values are used only in question-mark help queries; no discovered command is executed.\n\nBaseline values:\n"
-        ]
-        for key in sorted(BASELINE_VALUES.keys()):
-            lines.append("  " + key + ": " + BASELINE_VALUES[key] + "\n")
-        lines.append("\n")
-        write_text(output_path, "".join(lines))
+        write_text(output_path,
+            OUTPUT_TITLE + "\n"
+            "Generated: " + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S") + "\n"
+            "Prompt: " + prompt + "\n"
+            "Root: " + ROOT_COMMAND + "\n"
+            "Maximum depth: " + str(MAX_DEPTH) + "\n"
+            "Maximum help queries: " + str(MAX_COMMANDS) + "\n"
+            "Maximum command tokens: " + str(MAX_COMMAND_TOKENS) + "\n\n"
+            "Discovered commands are only queried with question-mark help and canceled with Ctrl+C.\n"
+            "No discovered command is executed.\n\n")
         proceed = prepare_paging(terminal, connection, output_path, paging, stats)
         append_text(output_path, "CLI paging: " + paging["note"] + "\n\n")
         if proceed:
@@ -164,28 +97,13 @@ def Main(args=ARGS):
                 stats["skip_reason"] = "CLI prompt lost during metadata collection"
                 append_text(output_path, "Crawl not run: " + stats["skip_reason"] + "\n")
             else:
-                run_context_crawl(terminal, connection, output_path, stats)
+                run_crawl(terminal, connection, output_path, stats)
         else:
             stats["skip_reason"] = "CLI paging not changed or could not be disabled (" + paging["note"] + ")"
             append_text(output_path, "Crawl not run (see CLI paging note above).\n")
         restore_paging(terminal, connection, output_path, paging, stats)
 
-        append_text(output_path,
-            "\n" + "#" * 110 + "\nFinal Crawl Summary\n" + "#" * 110 + "\n"
-            "Status: " + crawl_status_text(stats) + "\n"
-            "Help commands queried: " + str(stats["queries"]) + "\n"
-            "Literal options discovered: " + str(stats["literals"]) + "\n"
-            "Placeholders discovered: " + str(stats["placeholders"]) + "\n"
-            "Placeholder examples resolved: " + str(stats["resolved"]) + "\n"
-            "Unresolved placeholders: " + str(stats["unresolved"]) + "\n"
-            "Incomplete queries (timeouts): " + str(stats["incomplete"]) + "\n"
-            "Error responses: " + str(stats["errors"]) + "\n"
-            "Duplicate commands not re-queued: " + str(stats["duplicates"]) + "\n"
-            "Token-limit branches skipped: " + str(stats["token_skips"]) + "\n"
-            "Metadata query failures: " + str(stats["metadata_failures"]) + "\n"
-            "Failures: " + str(stats["failures"]) + "\n"
-        "Paging failures: " + str(len(stats["paging_failures"])) + "\n"
-        + "".join(["  " + m + "\n" for m in stats["paging_failures"]]))
+        append_summary(output_path, stats)
     finally:
         try:
             if connection.logging:
@@ -209,8 +127,7 @@ def Main(args=ARGS):
     notify(
         crawl_status_text(stats) + ".\n\nHelp commands queried: " + str(stats["queries"])
         + "\nLiteral options discovered: " + str(stats["literals"])
-        + "\nPlaceholders discovered: " + str(stats["placeholders"])
-        + "\nPlaceholder examples resolved: " + str(stats["resolved"])
+        + "\nValue placeholders recorded: " + str(stats["placeholders"])
         + "\nIncomplete queries (timeouts): " + str(stats["incomplete"])
         + "\nError responses: " + str(stats["errors"])
         + "\nFailures: " + str(stats["failures"])
@@ -234,38 +151,34 @@ def crawl_status_text(stats):
 
 
 def new_stats():
-    return {"queries": 0, "literals": 0, "placeholders": 0, "resolved": 0,
-            "unresolved": 0, "failures": 0, "token_skips": 0, "incomplete": 0,
-            "errors": 0, "duplicates": 0, "metadata_failures": 0, "paging_failures": [], "prompt_lost": False, "skip_reason": ""}
+    return {"queries": 0, "literals": 0, "placeholders": 0, "failures": 0,
+            "token_skips": 0, "incomplete": 0, "errors": 0, "duplicates": 0,
+            "metadata_failures": 0, "paging_failures": [], "prompt_lost": False, "skip_reason": ""}
 
 
-def run_context_crawl(terminal, connection, output_path, stats):
+def run_crawl(terminal, connection, output_path, stats):
     visited = set()
     queued = set()
-    for root_index in range(len(CONTEXT_ROOTS)):
-        if stats["queries"] >= MAX_TOTAL_COMMANDS or stats["prompt_lost"]:
-            break
-        root = CONTEXT_ROOTS[root_index]
-        append_text(output_path, "\n" + "#" * 110 + "\nContext Root " + str(root_index + 1) + ": " + root + "\n" + "#" * 110 + "\n")
-        queue = collections.deque()
-        enqueue_command(queue, queued, root, 1)
-        root_count = 0
-        while queue:
-            if root_count >= MAX_COMMANDS_PER_ROOT or stats["queries"] >= MAX_TOTAL_COMMANDS or stats["prompt_lost"]:
-                break
-            item = queue.popleft()
-            command = item["command"].strip()
-            if command.lower() in visited:
-                stats["duplicates"] += 1
-                continue
-            visited.add(command.lower())
-            root_count += 1
-            process_context_query(terminal, connection, output_path, root, root_count, command, item["depth"], queue, queued, stats)
+    queue = collections.deque()
+    enqueue_command(queue, queued, ROOT_COMMAND, 1)
+    while queue and stats["queries"] < MAX_COMMANDS and not stats["prompt_lost"]:
+        item = queue.popleft()
+        command = item["command"].strip()
+        if command.lower() in visited:
+            stats["duplicates"] += 1
+            continue
+        visited.add(command.lower())
+        process_help_query(terminal, connection, output_path, command, item["depth"], queue, queued, stats)
 
 
-def process_context_query(terminal, connection, output_path, root, root_count, command, depth, queue, queued, stats):
+def process_help_query(terminal, connection, output_path, command, depth, queue, queued, stats):
     stats["queries"] += 1
-    append_text(output_path, "\n" + "=" * 110 + "\nRoot: " + root + "\nQuery: " + str(root_count) + "\nTotal Query: " + str(stats["queries"]) + "\nDepth: " + str(depth) + "\nCommand: " + command + " ?\n" + "=" * 110 + "\n")
+    append_text(output_path,
+        "\n" + "=" * 100 + "\n"
+        "Query: " + str(stats["queries"]) + "\n"
+        "Depth: " + str(depth) + "\n"
+        "Command: " + command + " ?\n"
+        + "=" * 100 + "\n")
     try:
         captured, complete = capture_help_query(terminal, connection, command, output_path)
         if not complete:
@@ -283,47 +196,22 @@ def process_context_query(terminal, connection, output_path, root, root_count, c
         literals, placeholders = parse_help_entries(captured)
         stats["literals"] += len(literals)
         stats["placeholders"] += len(placeholders)
-        resolved = []
-        unresolved = []
-        for placeholder in placeholders:
-            value = resolve_placeholder(placeholder, command)
-            if value:
-                resolved.append((placeholder, value))
-            else:
-                unresolved.append(placeholder)
-        stats["resolved"] += len(resolved)
-        stats["unresolved"] += len(unresolved)
-        result = ["\nParser Results\n", "Literal children: " + str(len(literals)) + "\n", "Value placeholders: " + str(len(placeholders)) + "\n"]
+        result = ["\nParser Results\n",
+                  "Literal children: " + str(len(literals)) + "\n",
+                  "Value placeholders: " + str(len(placeholders)) + "\n"]
         if literals:
             result.append("Children: " + join_values(literals) + "\n")
         if placeholders:
-            result.append("Placeholders: " + join_values(placeholders) + "\n")
-        if resolved:
-            result.append("Resolved examples (used only in ? help queries):\n")
-            for placeholder, value in resolved:
-                result.append("  " + to_text(placeholder) + " -> " + value + "\n")
-        if unresolved:
-            result.append("Unresolved placeholders: " + join_values(unresolved) + "\n")
+            result.append("Placeholders (recorded, not populated): " + join_values(placeholders) + "\n")
         append_text(output_path, "".join(result))
-        if depth < MAX_DEPTH_PER_ROOT:
+
+        if depth < MAX_DEPTH:
             for option in literals:
                 child = command + " " + option
                 if len(child.split()) > MAX_COMMAND_TOKENS:
                     stats["token_skips"] += 1
                     continue
                 if not enqueue_command(queue, queued, child, depth + 1):
-                    stats["duplicates"] += 1
-            used = 0
-            for placeholder, value in resolved:
-                if used >= MAX_PLACEHOLDER_BRANCHES_PER_QUERY:
-                    break
-                child = command + " " + value
-                if len(child.split()) > MAX_COMMAND_TOKENS:
-                    stats["token_skips"] += 1
-                    continue
-                if enqueue_command(queue, queued, child, depth + 1):
-                    used += 1
-                else:
                     stats["duplicates"] += 1
     except PromptLostError as exc:
         stats["prompt_lost"] = True
@@ -344,6 +232,23 @@ def process_context_query(terminal, connection, output_path, root, root_count, c
             pass
         append_text(output_path, "\nERROR: " + to_text(exc) + "\n")
         clear_command_line(terminal)
+
+
+def append_summary(output_path, stats):
+    append_text(output_path,
+        "\n" + "#" * 100 + "\nFinal Crawl Summary\n" + "#" * 100 + "\n"
+        "Status: " + crawl_status_text(stats) + "\n"
+        "Help commands queried: " + str(stats["queries"]) + "\n"
+        "Literal options discovered: " + str(stats["literals"]) + "\n"
+        "Value placeholders recorded: " + str(stats["placeholders"]) + "\n"
+        "Incomplete queries (timeouts): " + str(stats["incomplete"]) + "\n"
+        "Error responses: " + str(stats["errors"]) + "\n"
+        "Duplicate commands not re-queued: " + str(stats["duplicates"]) + "\n"
+        "Token-limit branches skipped: " + str(stats["token_skips"]) + "\n"
+        "Metadata query failures: " + str(stats["metadata_failures"]) + "\n"
+        "Failures: " + str(stats["failures"]) + "\n"
+        "Paging failures: " + str(len(stats["paging_failures"])) + "\n"
+        + "".join(["  " + m + "\n" for m in stats["paging_failures"]]))
 
 
 # ---- Shared helpers (identical in all three EXOS crawlers) ----

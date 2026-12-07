@@ -4,7 +4,7 @@ import argparse, getpass, os, re, sys, time, threading
 from pathlib import Path
 
 def build_parser():
-    p=argparse.ArgumentParser(description="Network device crawler")
+    p=argparse.ArgumentParser(description="Command crawler")
     p.add_argument("--transport",choices=("ssh","serial"),default=os.getenv("CRAWLER_TRANSPORT","ssh"))
     p.add_argument("--host",default=os.getenv("CRAWLER_HOST"))
     p.add_argument("--port",type=int,default=None)
