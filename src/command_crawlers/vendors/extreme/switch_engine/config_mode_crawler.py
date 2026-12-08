@@ -1,6 +1,3 @@
-# $language = "python"
-# $interface = "1.0"
-
 import codecs
 import collections
 import datetime
@@ -8,7 +5,7 @@ import os
 import re
 
 
-from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
+from command_crawlers.common.runtime import NativeTerminal, confirm_prompt, notify, parse_args, project_output, unique_output_path
 
 SCRIPT_TITLE = "EXOS Configuration Context Crawler"
 OUTPUT_LEAF = 'exos-context-help'
@@ -96,12 +93,7 @@ def resolve_placeholder(token, command):
     return ""
 
 
-def Main(args=ARGS):
-    global ARGS
-    ARGS = args
-    set_args(args)
-    terminal = NativeTerminal(args)
-    terminal.connect()
+def _run(args, terminal):
     if not terminal.connected:
         notify("Not connected.", SCRIPT_TITLE)
         return
@@ -124,14 +116,13 @@ def Main(args=ARGS):
         "Example values (used only inside ? help queries, never executed):\n" + "\n".join(preview) + "\n\n"
         "Roots: " + ", ".join(CONTEXT_ROOTS) + "\n"
         "No discovered configuration command is executed.\n\nType CONTEXTCRAWL to continue.",
-        SCRIPT_TITLE, "", False)
+        SCRIPT_TITLE, "", False, args=args)
     if answer is None or answer.strip().upper() != "CONTEXTCRAWL":
         return
 
-    output_root = resolve_output_root(OUTPUT_LEAF)
-    ensure_directory(output_root)
+    output_root = resolve_output_root(OUTPUT_LEAF, args)
     timestamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    output_path = os.path.join(output_root, timestamp + "_" + sanitize_filename(hostname_from_prompt(prompt)) + "_context-help.txt")
+    output_path = unique_output_path(output_root, timestamp + "_" + sanitize_filename(hostname_from_prompt(prompt)) + "_context-help.txt")
     previous_logging = connection.logging
     previous_log_file = connection.log_path
     stats = new_stats()
@@ -432,15 +423,8 @@ def capture_readonly_command(terminal, connection, command, output_path):
     return text, complete
 
 
-def resolve_output_root(leaf):
-    """Output directory: $EXOS_CRAWLER_OUTPUT_ROOT/<leaf> if set, otherwise
-    <home>/Documents/network-crawler-outputs/<leaf>."""
-    override = os.environ.get("EXOS_CRAWLER_OUTPUT_ROOT", "").strip()
-    if ARGS.output_dir:
-        return project_output("extreme", "switch_engine")
-    if override:
-        return os.path.join(override, "extreme", "switch_engine")
-    return project_output("extreme", "switch_engine")
+def resolve_output_root(leaf, args):
+    return project_output("extreme", "switch_engine", leaf, args=args)
 
 
 def classify_help_response(text):
@@ -783,6 +767,16 @@ def append_text(path, data):
 def join_values(values):
     return u", ".join([to_text(v) for v in values])
 
+
+
+def Main(args=None):
+    args = parse_args() if args is None else args
+    terminal = NativeTerminal(args)
+    try:
+        terminal.connect()
+        return _run(args, terminal)
+    finally:
+        terminal.close()
 
 
 if __name__ == "__main__":

@@ -1,6 +1,3 @@
-# $language = "python"
-# $interface = "1.0"
-
 # VOSS Baseline Build + Verification Discovery Crawler
 #
 # Intended use:
@@ -21,11 +18,6 @@
 #   It NEVER runs "save config".
 #   Do not run it on a production switch.
 #
-# Output:
-#   C:\scripts\command-crawlers\outputs\baseline-verification\
-#
-# No external dependencies.
-
 import codecs
 import collections
 import datetime
@@ -34,11 +26,9 @@ import re
 
 
 
-from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
+from command_crawlers.common.runtime import NativeTerminal, confirm_prompt, notify, parse_args, project_output, unique_output_path
 
 SCRIPT_TITLE = "VOSS Baseline Verification Discovery"
-OUTPUT_ROOT = project_output("extreme/fabric_engine")
-
 TERMINAL_LENGTH = 64
 
 INITIAL_RENDER_DELAY_MS = 150
@@ -341,12 +331,7 @@ SHOW_FEATURES = [
 # ----------------------------------------------------------------------
 
 
-def Main(args=ARGS):
-    global ARGS
-    ARGS = args
-    set_args(args)
-    terminal = NativeTerminal(args)
-    terminal.connect()
+def _run(args, terminal):
 
     if not terminal.connected:
         notify(
@@ -389,7 +374,8 @@ def Main(args=ARGS):
         "\n\nType BUILDVERIFY to continue.",
         SCRIPT_TITLE,
         "",
-        False
+        False,
+        args=args,
     )
 
     if confirmation is None:
@@ -399,12 +385,12 @@ def Main(args=ARGS):
         notify("Canceled.", SCRIPT_TITLE)
         return
 
-    ensure_directory(OUTPUT_ROOT)
+    output_root = project_output("extreme", "fabric_engine", "baseline_verification", args=args)
 
     timestamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
-    output_path = os.path.join(
-        OUTPUT_ROOT,
+    output_path = unique_output_path(
+        output_root,
         timestamp + "_" +
         sanitize_filename(hostname) +
         "_baseline-verification.txt"
@@ -1586,6 +1572,16 @@ def append_final_summary(
 
     append_text(path, "".join(lines))
 
+
+
+def Main(args=None):
+    args = parse_args() if args is None else args
+    terminal = NativeTerminal(args)
+    try:
+        terminal.connect()
+        return _run(args, terminal)
+    finally:
+        terminal.close()
 
 
 if __name__ == "__main__":

@@ -1,6 +1,3 @@
-# $language = "python"
-# $interface = "1.0"
-
 # APC NMC Command Help Collector
 #
 # Run from a native Python 3 terminal after connecting to an APC Network Management Card
@@ -10,9 +7,6 @@
 #
 # It does not execute the commands themselves, change configuration,
 # reboot the NMC, or perform UPS operations.
-#
-# Output:
-#     C:\scripts\command-crawlers\outputs\apc-nmc\
 #
 # This is a simple, fixed-list collector. It does not recursively follow
 # subcommands or dynamically parse the help output.
@@ -24,11 +18,9 @@ import re
 
 
 
-from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
+from command_crawlers.common.runtime import NativeTerminal, confirm_prompt, notify, parse_args, project_output, unique_output_path
 
 SCRIPT_TITLE = "APC NMC Command Help Collector"
-
-OUTPUT_ROOT = project_output("apc/nmc")
 
 # Wait until the terminal cursor has stopped moving.
 IDLE_SECONDS = 1
@@ -109,12 +101,7 @@ DEVICE_COMMANDS = [
 ]
 
 
-def Main(args=ARGS):
-    global ARGS
-    ARGS = args
-    set_args(args)
-    terminal = NativeTerminal(args)
-    terminal.connect()
+def _run(args, terminal):
 
     if not terminal.connected:
         notify(
@@ -151,7 +138,8 @@ def Main(args=ARGS):
         "Type COLLECT to continue.",
         SCRIPT_TITLE,
         "",
-        False
+        False,
+        args=args,
     )
 
     if confirmation is None:
@@ -161,11 +149,11 @@ def Main(args=ARGS):
         notify("Canceled.", SCRIPT_TITLE)
         return
 
-    ensure_directory(OUTPUT_ROOT)
+    output_root = project_output("apc", "nmc", "help", args=args)
 
     timestamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    log_path = os.path.join(
-        OUTPUT_ROOT,
+    log_path = unique_output_path(
+        output_root,
         timestamp + "_" + sanitize_filename(hostname) + "_nmc-help.txt"
     )
 
@@ -337,12 +325,11 @@ def get_prompt(terminal):
     """
     Find the NMC prompt in the visible terminal buffer.
 
-    native terminal terminal.Get uses one-based row/column coordinates. Scan the
-    current visible terminal from bottom to top because startup banners can
+    Scan recent terminal lines from bottom to top because startup banners can
     leave the cursor away from the prompt.
     """
     try:
-        rows = terminal.rows
+        rows = terminal.current_row
         columns = terminal.columns
     except Exception:
         rows = terminal.current_row
@@ -496,6 +483,16 @@ def append_text(path, data):
     finally:
         handle.close()
 
+
+
+def Main(args=None):
+    args = parse_args() if args is None else args
+    terminal = NativeTerminal(args)
+    try:
+        terminal.connect()
+        return _run(args, terminal)
+    finally:
+        terminal.close()
 
 
 if __name__ == "__main__":

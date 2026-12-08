@@ -1,6 +1,3 @@
-# $language = "python"
-# $interface = "1.0"
-
 # Ubiquiti airMAX BusyBox Help Collector
 #
 # Run from a native Python 3 terminal after connecting to the Ubiquiti device over SSH.
@@ -15,9 +12,6 @@
 # Commands are submitted with Enter because this is a Unix shell.
 # Only help/list requests are sent. High-impact applets are skipped.
 #
-# Output:
-#   C:\scripts\command-crawlers\outputs\ubiquiti\
-#
 # Connection is created directly by this crawler.
 
 import codecs
@@ -28,9 +22,7 @@ import re
 
 SCRIPT_TITLE = "Ubiquiti BusyBox Help Collector"
 
-from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
-
-OUTPUT_ROOT = project_output("ubiquiti")
+from command_crawlers.common.runtime import NativeTerminal, confirm_prompt, notify, parse_args, project_output, unique_output_path
 
 IDLE_SECONDS = 1
 MAX_IDLE_CHECKS = 120
@@ -72,12 +64,7 @@ SKIP_APPLETS = [
 ]
 
 
-def Main(args=ARGS):
-    global ARGS
-    ARGS = args
-    set_args(args)
-    terminal = NativeTerminal(args)
-    terminal.connect()
+def _run(args, terminal):
 
     if not terminal.connected:
         notify(
@@ -122,7 +109,8 @@ def Main(args=ARGS):
         "Type COLLECT to continue.",
         SCRIPT_TITLE,
         "",
-        False
+        False,
+        args=args,
     )
 
     if confirmation is None:
@@ -132,11 +120,11 @@ def Main(args=ARGS):
         notify("Canceled.", SCRIPT_TITLE)
         return
 
-    ensure_directory(OUTPUT_ROOT)
+    output_root = project_output("ubiquiti", "help", args=args)
 
     timestamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    log_path = os.path.join(
-        OUTPUT_ROOT,
+    log_path = unique_output_path(
+        output_root,
         timestamp + "_" + sanitize_filename(hostname) +
         "_ubiquiti-help.txt"
     )
@@ -402,6 +390,16 @@ def append_text(path, data):
     finally:
         handle.close()
 
+
+
+def Main(args=None):
+    args = parse_args() if args is None else args
+    terminal = NativeTerminal(args)
+    try:
+        terminal.connect()
+        return _run(args, terminal)
+    finally:
+        terminal.close()
 
 
 if __name__ == "__main__":

@@ -1,16 +1,26 @@
-# Python
+# Python and tools
 __pycache__/
 *.py[cod]
-*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Virtual environments
 .venv/
 venv/
 
-# Secrets
+# Environment and private keys
 .env
+.env.*
+!.env.example
 *.pem
 *.key
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+*.p12
+*.pfx
 
 # Logs
 *.log
@@ -23,26 +33,6 @@ outputs/
 .idea/
 .DS_Store
 Thumbs.db
-
-# Python environments
-.venv/
-**/.venv/
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-
-# Environment variables and credentials
-.env
-.env.*
-!.env.example
-*.pem
-*.key
-
-# Generated crawler output and logs
-outputs/**
-*.log
 
 # Temporary extracted package
 crawlers_updated/

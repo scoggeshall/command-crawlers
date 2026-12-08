@@ -1,6 +1,3 @@
-# $language = "python"
-# $interface = "1.0"
-
 # VOSS Recursive Show Help Crawler
 #
 # Uses native Python terminal stream capture instead of a terminal read-string helper
@@ -24,10 +21,6 @@
 #   IP-ADDRESS
 #   PORT
 #
-# Output:
-#
-#   C:\scripts\command-crawlers\outputs\show-help\
-#
 # Connection supplied by the crawler configuration.
 # Read-only CLI help commands.
 
@@ -40,9 +33,7 @@ import re
 SCRIPT_TITLE = "VOSS Show Help Crawler"
 
 
-from command_crawlers.common.runtime import ARGS, NativeTerminal, confirm_prompt, notify, project_output, set_args
-
-OUTPUT_ROOT = project_output("extreme/fabric_engine")
+from command_crawlers.common.runtime import NativeTerminal, confirm_prompt, notify, parse_args, project_output, unique_output_path
 
 TERMINAL_LENGTH = 64
 
@@ -62,12 +53,7 @@ MAX_DEPTH = 25
 MAX_COMMANDS = 10000
 
 
-def Main(args=ARGS):
-    global ARGS
-    ARGS = args
-    set_args(args)
-    terminal = NativeTerminal(args)
-    terminal.connect()
+def _run(args, terminal):
 
     if not terminal.connected:
         notify(
@@ -79,8 +65,7 @@ def Main(args=ARGS):
     
 
     # Native connection logging will capture the displayed output.
-    # terminal synchronization is deliberately disabled so ReadString/
-    # WaitForString buffering cannot consume the help output.
+    # The native terminal preserves all received output in its shared buffer.
     
     
 
@@ -110,7 +95,8 @@ def Main(args=ARGS):
         "Type CRAWL to continue.",
         SCRIPT_TITLE,
         "",
-        False
+        False,
+        args=args,
     )
 
     if confirmation is None:
@@ -123,12 +109,12 @@ def Main(args=ARGS):
         )
         return
 
-    ensure_directory(OUTPUT_ROOT)
+    output_root = project_output("extreme", "fabric_engine", "show_help", args=args)
 
     timestamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
-    log_path = os.path.join(
-        OUTPUT_ROOT,
+    log_path = unique_output_path(
+        output_root,
         timestamp + "_" +
         sanitize_filename(hostname) +
         "_show-help.txt"
@@ -748,6 +734,16 @@ def append_text(path, data):
     finally:
         handle.close()
 
+
+
+def Main(args=None):
+    args = parse_args() if args is None else args
+    terminal = NativeTerminal(args)
+    try:
+        terminal.connect()
+        return _run(args, terminal)
+    finally:
+        terminal.close()
 
 
 if __name__ == "__main__":
