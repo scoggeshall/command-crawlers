@@ -22,7 +22,8 @@
 #   PORT
 #
 # Connection supplied by the crawler configuration.
-# Read-only CLI help commands.
+# Sets terminal length to 64 before querying help; the prior length is not
+# restored.
 
 import codecs
 import datetime

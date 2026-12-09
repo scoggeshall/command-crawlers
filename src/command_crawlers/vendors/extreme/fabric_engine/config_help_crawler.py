@@ -4,7 +4,7 @@
 #   Serial console
 #
 # Operation:
-#   1. Enters configure terminal.
+#   1. Sets terminal length to 64 and enters configure terminal.
 #   2. Sends ? at the global configuration prompt.
 #   3. Parses all literal command keywords.
 #   4. Recursively sends:
@@ -15,9 +15,10 @@
 #
 #   5. Records dynamic placeholders but does not invent values.
 #   6. Cancels every partial command with Ctrl+C.
-#   7. Returns to privileged EXEC mode when finished.
+#   7. Attempts to return to privileged EXEC mode when finished.
 #
-# No discovered configuration command is executed.
+# No discovered configuration command is executed. The prior terminal length
+# is not restored.
 #
 import codecs
 import collections

@@ -50,10 +50,13 @@ override them.
 
 `--port`, `--connect-timeout`, and `--read-timeout` configure connection
 behavior. `--data-bits`, `--parity`, and `--stop-bits` configure serial framing.
-Use `--help` on any crawler for all options. `--yes` automatically answers
-the crawler's confirmation prompt, including prompts for operations that can
-change configuration. Prefer a password prompt or environment variable over
-`--password`, which can be visible in process listings and shell history.
+Use `--help` on any crawler for all options. **`--yes` bypasses the crawler's
+interactive confirmation prompt** by supplying its expected confirmation
+word; it can authorize operations that change running configuration without
+further approval. It does not supply SSH credentials or answer device-side
+prompts. Review the crawler and target before using it. Prefer a password
+prompt or environment variable over `--password`, which can be visible in
+process listings and shell history.
 
 ## SSH example
 
@@ -91,6 +94,41 @@ python -m command_crawlers.vendors.extreme.fabric_engine.config_help_crawler `
 | Fabric Engine configuration context | `command_crawlers.vendors.extreme.fabric_engine.config_mode_crawler` |
 | Fabric Engine show help | `command_crawlers.vendors.extreme.fabric_engine.show_help_crawler` |
 | Ubiquiti | `command_crawlers.vendors.ubiquiti.help_collector` |
+
+### Behavior and confirmation
+
+Without `--yes`, each crawler asks for the indicated confirmation word after
+connecting and detecting a prompt. Most send Ctrl+C to clear the command line
+before confirmation; the APC collector does not. Canceling the crawler prompt
+prevents the subsequent collection, but not those connection and prompt-detection
+steps.
+
+| Crawler | Confirmation | Commands and cleanup |
+|---|---|---|
+| APC NMC help | `COLLECT` | Queries a fixed list with `command ?` and cancels each partial command. |
+| Switch Engine show help | `SHOWCRAWL` | Recursively queries `show ?`; executes metadata and paging commands as described below. |
+| Switch Engine configuration help | `CONFIGCRAWL` | Queries `configure ?` and literal descendants without executing discovered commands; also executes metadata and paging commands. |
+| Switch Engine configuration context | `CONTEXTCRAWL` | Queries multiple roots with example placeholder values; does not execute discovered commands, but does execute metadata and paging commands. |
+| Fabric Engine show help | `CRAWL` | Recursively queries `show ?` and sets terminal length to 64. |
+| Fabric Engine configuration help | `CRAWL` | Sets terminal length to 64, enters global configuration mode, queries help, and attempts to return to EXEC mode. |
+| Fabric Engine configuration mode | `MODECRAWL` | Enters configured profiles; entry commands may change running configuration. Profile cleanup and return to EXEC mode are attempted. |
+| Fabric Engine baseline verification | `BUILDVERIFY` | Builds disposable configuration, runs verification show commands, and attempts cleanup. |
+| Ubiquiti help | `COLLECT` | Executes shell `help`, `busybox`, `busybox --list`, and applet help commands; selected high-impact applets are skipped. |
+
+Switch Engine crawlers execute `show management` to inspect paging, and, when
+needed, `disable cli paging`; they attempt to restore paging with
+`enable cli paging`. They also execute `show version` and `show switch` for metadata.
+Restoration can fail, so check the output and restore paging manually if needed.
+**Known limitation:** if the paging state cannot be determined, the current
+code raises an error instead of offering a working follow-up confirmation; the
+help crawl does not proceed, even with `--yes`.
+
+Fabric Engine crawlers set terminal length to 64 and do not restore the prior
+value. The configuration-mode and baseline crawlers do not save configuration,
+but cleanup may fail or be interrupted, and cleanup commands can affect
+pre-existing objects matching their test values. Review the configured profiles,
+baseline values, and cleanup commands before use; use only an approved offline,
+lab, or decommissioned device, and verify its state afterward.
 
 ## Output locations
 
@@ -140,7 +178,6 @@ after setting `PYTHONPATH` as above.
 ## Operational caution
 
 The Fabric Engine baseline verification and configuration mode crawlers may
-modify running configuration; cleanup is attempted but not guaranteed. Review
-their confirmation and commands and run them only on an approved offline lab or
-test device. Captured command output can itself contain sensitive device data:
-protect output directories accordingly.
+modify running configuration; cleanup is attempted but not guaranteed.
+Captured command output can itself contain sensitive device data: protect output
+directories accordingly.

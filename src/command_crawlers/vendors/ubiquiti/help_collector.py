@@ -1,12 +1,13 @@
 # Ubiquiti airMAX BusyBox Help Collector
 #
-# Run from a native Python 3 terminal after connecting to the Ubiquiti device over SSH.
+# The crawler connects to the device over SSH or serial.
 #
 # The device uses an ash shell and BusyBox, not a network-device CLI
 # with context-sensitive "command ?" help. This collector therefore:
 #
 #   1. Captures the ash built-in command list with "help".
-#   2. Captures the BusyBox applet list with "busybox --list".
+#   2. Captures the BusyBox overview and applet list with "busybox" and
+#      "busybox --list".
 #   3. Requests applet usage with "busybox APPLET --help".
 #
 # Commands are submitted with Enter because this is a Unix shell.

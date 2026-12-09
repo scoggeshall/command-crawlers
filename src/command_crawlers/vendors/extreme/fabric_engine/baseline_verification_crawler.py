@@ -17,6 +17,8 @@
 #   This script intentionally changes RUNNING configuration.
 #   It NEVER runs "save config".
 #   Do not run it on a production switch.
+#   Cleanup may fail or affect existing objects matching test values. Terminal
+#   length is set to 64 and the previous value is not restored.
 #
 import codecs
 import collections

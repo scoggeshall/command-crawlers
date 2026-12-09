@@ -28,8 +28,9 @@
 #
 # and cancels the partial command with Ctrl+C.
 #
-# Some profile entry commands can temporarily modify running configuration.
-# Cleanup commands are attempted, but the configuration is never saved.
+# Some profile entry commands can modify running configuration. Cleanup is
+# attempted but may fail or affect existing objects matching test values.
+# The crawler does not save configuration or restore the prior terminal length.
 #
 import codecs
 import collections

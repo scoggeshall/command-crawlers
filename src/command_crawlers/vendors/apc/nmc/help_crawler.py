@@ -1,7 +1,7 @@
 # APC NMC Command Help Collector
 #
-# Run from a native Python 3 terminal after connecting to an APC Network Management Card
-# over SSH. The script queries the help for each known top-level command:
+# The crawler connects to an APC Network Management Card over SSH or serial
+# and queries help for each known top-level command:
 #
 #     command ?
 #
