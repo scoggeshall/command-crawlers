@@ -222,7 +222,7 @@ class IOSXETransportBehaviorTests(unittest.TestCase):
         prompt = parse_prompt(terminal.text)
         privileged = enter_privileged_exec(terminal, prompt)
         self.assertEqual(privileged.text, "Switch#")
-        self.assertIn("enable\\r", terminal.commands)
+        self.assertIn("enable\r", terminal.commands)
 
     def test_help_query_handles_more_and_cancels_the_partial_line(self):
         terminal = ScriptedTerminal()
