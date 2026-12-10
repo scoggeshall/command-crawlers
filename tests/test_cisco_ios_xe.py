@@ -68,6 +68,7 @@ class ScriptedTerminal:
         self.log_path = ""
         self._log = None
         self.commands = []
+        self.sent_values = []
         self.current = "exec"
         self.pager_pending = False
         self.pager_count = 0
@@ -88,6 +89,7 @@ class ScriptedTerminal:
             self._log.flush()
 
     def send(self, value):
+        self.sent_values.append(value)
         self.commands.append(value)
         if self.disconnect_on_next:
             self.connected = False
@@ -225,8 +227,8 @@ class IOSXETransportBehaviorTests(unittest.TestCase):
         terminal = ScriptedTerminal()
         prompt = configure_terminal_display(terminal, parse_prompt(terminal.text))
         self.assertTrue(prompt.is_privileged)
-        self.assertEqual(terminal.commands[:2], [
-            "terminal length 0\r", "terminal width 0\\r",
+        self.assertEqual(terminal.sent_values[:2], [
+            "terminal length 0\r", "terminal width 0\r",
         ])
     def test_user_exec_prompt_sends_enable_and_enters_privileged_exec(self):
         terminal = ScriptedTerminal()
