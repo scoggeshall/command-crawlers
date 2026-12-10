@@ -70,6 +70,7 @@ class ScriptedTerminal:
         self.current = "exec"
         self.pager_pending = False
         self.pager_count = 0
+        self.exec_after_help_cancel = False
         self.disconnect_on_next = False
         self.never_prompt = False
         self._pending_output = ""
@@ -96,6 +97,9 @@ class ScriptedTerminal:
             self._emit("\r\n  clock            Time and date information\r\n")
             return
         if value == "\x03":
+            if self.exec_after_help_cancel and self.current == "config":
+                self.exec_after_help_cancel = False
+                self.current = "exec"
             if not self.never_prompt:
                 self._emit("\r\nSwitch" + ("(config-if)#" if self.current == "interface" else
                                            "(config)#" if self.current == "config" else "#"))
@@ -357,6 +361,27 @@ class IOSXECrawlerIntegrationTests(unittest.TestCase):
             {command.rstrip("\r") for command in self.terminal.commands},
             {"show version", "show switch", "configure terminal", "end"},
         )
+
+    def test_configuration_help_reenters_global_config_after_help_returns_to_exec(self):
+        self.terminal.exec_after_help_cancel = True
+        with (
+            patch.object(config_help_crawler, "MAX_HELP_COMMANDS", 2),
+            patch.object(config_help_crawler, "MAX_HELP_DEPTH", 0),
+            patch.object(config_help_crawler, "notify"),
+        ):
+            config_help_crawler._run(self.args, self.terminal, self.prompt)
+
+        self.assertEqual(self.terminal.current, "exec")
+        self.assertEqual(
+            sum(command.rstrip("\r") == "configure terminal" for command in self.terminal.commands),
+            2,
+        )
+        output_files = list(Path(self.tempdir.name).rglob("*_config_help.txt"))
+        self.assertEqual(len(output_files), 1)
+        output = output_files[0].read_text(encoding="utf-8")
+        self.assertIn("RECOVERY: help query returned to privileged EXEC", output)
+        self.assertIn("Help queries: 2", output)
+        self.assertNotIn("STOPPED: unexpected configuration prompt transition", output)
 
     def test_configuration_mode_explores_existing_physical_interfaces_only(self):
         with (
