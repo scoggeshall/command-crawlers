@@ -118,7 +118,9 @@ class ScriptedTerminal:
             return
         command = value.rstrip("\r")
         self.commands.append(command)
-        if command == "enable":
+        if command in {"terminal length 0", "terminal width 0"}:
+            self._emit("\r\nSwitch#")
+        elif command == "enable":
             self._emit("\r\nSwitch#")
         elif command == "show version":
             self._emit("\r\n" + VERSION_FIXTURE + "\r\nSwitch#")
