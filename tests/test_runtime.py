@@ -90,6 +90,8 @@ class TerminalStreamTests(unittest.TestCase):
             self.terminal.pause(40)
             self.terminal.stop_log()
             self.assertEqual(path.read_text(encoding="utf-8"), "prompt")
+            raw_path = path.with_name(f"{path.stem}.raw{path.suffix}")
+            self.assertEqual(raw_path.read_text(encoding="utf-8"), "prompt")
 
     def test_close_releases_channel_client_and_serial_port(self):
         resources = [Mock(), Mock(), Mock()]
