@@ -2,7 +2,8 @@ import tempfile
 import unittest
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, redirect_stdout
+from io import StringIO
 from datetime import datetime
 from importlib import import_module
 from pathlib import Path
@@ -79,6 +80,12 @@ class TerminalStreamTests(unittest.TestCase):
         self.terminal._channel.recv.return_value = b""
         self.assertEqual(self.terminal._read_once(), b"")
         self.assertFalse(self.terminal.connected)
+
+    def test_received_output_is_displayed_live(self):
+        output = StringIO()
+        with redirect_stdout(output):
+            self.terminal._append_output("Switch#\\r\\n")
+        self.assertEqual(output.getvalue(), "Switch#\\r\\n")
 
     def test_received_output_is_written_to_log(self):
         with tempfile.TemporaryDirectory() as directory:
