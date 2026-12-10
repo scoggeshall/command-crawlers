@@ -15,7 +15,7 @@ from typing import Any
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Command crawler")
     parser.add_argument("--transport", choices=("ssh", "serial"),
-                        default=os.getenv("CRAWLER_TRANSPORT", "ssh"))
+                        default=os.getenv("CRAWLER_TRANSPORT", "serial"))
     parser.add_argument("--host", default=os.getenv("CRAWLER_HOST"))
     parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--username", default=os.getenv("CRAWLER_USERNAME"))
