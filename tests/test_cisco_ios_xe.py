@@ -366,7 +366,7 @@ class IOSXECrawlerIntegrationTests(unittest.TestCase):
         self.terminal.exec_after_help_cancel = True
         with (
             patch.object(config_help_crawler, "MAX_HELP_COMMANDS", 2),
-            patch.object(config_help_crawler, "MAX_HELP_DEPTH", 0),
+            patch.object(config_help_crawler, "MAX_HELP_DEPTH", 1),
             patch.object(config_help_crawler, "notify"),
         ):
             config_help_crawler._run(self.args, self.terminal, self.prompt)
