@@ -117,6 +117,7 @@ class NativeTerminal:
         self.logging = False
         self._log = None
         self._raw_log = None
+        self._log_buffer_start = 0
         self.rows = 1000
         self.columns = 240
 
@@ -304,6 +305,7 @@ class NativeTerminal:
         if not self.log_path:
             raise RuntimeError("Set log_path before starting output capture.")
         Path(self.log_path).parent.mkdir(parents=True, exist_ok=True)
+        self._log_buffer_start = len(self._buffer)
         raw_path = Path(self.log_path)
         raw_path = raw_path.with_name(f"{raw_path.stem}.raw{raw_path.suffix}")
         self._raw_log = open(raw_path, "a", encoding="utf-8", errors="replace")
@@ -318,7 +320,10 @@ class NativeTerminal:
             finally:
                 raw_file.close()
         if self.log_path:
-            Path(self.log_path).write_text(self.text, encoding="utf-8", errors="replace")
+            Path(self.log_path).write_text(
+                render_terminal_text(self._buffer[self._log_buffer_start:]),
+                encoding="utf-8", errors="replace",
+            )
 
     def close(self) -> None:
         failure = None
