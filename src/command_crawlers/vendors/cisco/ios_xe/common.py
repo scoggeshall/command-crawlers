@@ -393,7 +393,7 @@ def _wait_for_enable_result(terminal: NativeTerminal, *, after_length: int, time
             raise ConnectionError("IOS XE session disconnected while entering privileged EXEC.")
         terminal.pause(100)
         delta = terminal.text[after_length:] if len(terminal.text) >= after_length else terminal.text
-        if password_re.search(delta):
+        if password_re.search(delta.replace("\r", "\n")):
             return "password", None
         prompt = parse_prompt(delta)
         if prompt is not None:
