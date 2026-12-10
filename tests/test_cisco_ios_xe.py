@@ -14,6 +14,7 @@ from command_crawlers.vendors.cisco.ios_xe import (
 from command_crawlers.vendors.cisco.ios_xe.common import (
     IOSCommandTimeout,
     classify_response,
+    enter_privileged_exec,
     detect_platform,
     interface_context_prompt,
     parse_existing_physical_interfaces,
@@ -110,7 +111,9 @@ class ScriptedTerminal:
             return
         command = value.rstrip("\r")
         self.commands.append(command)
-        if command == "show version":
+        if command == "enable":
+            self._emit("\r\nSwitch#")
+        elif command == "show version":
             self._emit("\r\n" + VERSION_FIXTURE + "\r\nSwitch#")
         elif command == "show switch":
             self._emit("\r\n" + SWITCH_FIXTURE + "\r\nSwitch#")
@@ -213,6 +216,14 @@ class IOSXEParsingTests(unittest.TestCase):
 
 
 class IOSXETransportBehaviorTests(unittest.TestCase):
+    def test_user_exec_prompt_sends_enable_and_enters_privileged_exec(self):
+        terminal = ScriptedTerminal()
+        terminal._buffer = "Switch>"
+        prompt = parse_prompt(terminal.text)
+        privileged = enter_privileged_exec(terminal, prompt)
+        self.assertEqual(privileged.text, "Switch#")
+        self.assertIn("enable\\r", terminal.commands)
+
     def test_help_query_handles_more_and_cancels_the_partial_line(self):
         terminal = ScriptedTerminal()
         with tempfile.TemporaryDirectory() as directory:
