@@ -14,6 +14,7 @@ from command_crawlers.vendors.cisco.ios_xe import (
 from command_crawlers.vendors.cisco.ios_xe.common import (
     IOSCommandTimeout,
     classify_response,
+    configure_terminal_display,
     enter_privileged_exec,
     detect_platform,
     interface_context_prompt,
@@ -220,6 +221,13 @@ class IOSXEParsingTests(unittest.TestCase):
 
 
 class IOSXETransportBehaviorTests(unittest.TestCase):
+    def test_terminal_display_is_configured_immediately_in_privileged_exec(self):
+        terminal = ScriptedTerminal()
+        prompt = configure_terminal_display(terminal, parse_prompt(terminal.text))
+        self.assertTrue(prompt.is_privileged)
+        self.assertEqual(terminal.commands[:2], [
+            "terminal length 0\\r", "terminal width 0\\r",
+        ])
     def test_user_exec_prompt_sends_enable_and_enters_privileged_exec(self):
         terminal = ScriptedTerminal()
         terminal._buffer = "Switch>"
