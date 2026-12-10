@@ -40,7 +40,7 @@ override them.
 
 | Environment variable | Option | Purpose |
 |---|---|---|
-| `CRAWLER_TRANSPORT` | `--transport` | `ssh` (default) or `serial` |
+| `CRAWLER_TRANSPORT` | `--transport` | `serial` (default) or `ssh` |
 | `CRAWLER_HOST` | `--host` | SSH host |
 | `CRAWLER_USERNAME` | `--username` | SSH username |
 | `CRAWLER_PASSWORD` | `--password` | SSH password |
@@ -101,12 +101,14 @@ python -m command_crawlers.vendors.extreme.fabric_engine.config_help_crawler `
 
 ### Cisco IOS XE crawlers
 
-The IOS XE crawlers use the shared Paramiko/pySerial runtime. SSH host-key
-checking remains enabled by default; add the switch host key to the user's
-known-hosts file before connecting. Provide credentials through the normal
-username/password prompt or existing runtime environment variables. The
-configuration crawlers require a privileged EXEC prompt (`hostname#`); they
-refuse to enter configuration mode from an unprivileged (`>`) prompt.
+The IOS XE crawlers use the shared Paramiko/pySerial runtime. Serial is the
+default transport; specify `--transport ssh` to use SSH. SSH host-key checking
+remains enabled by default; add the switch host key to the user's known-hosts
+file before connecting. Provide credentials through the normal username/password
+prompt or existing runtime environment variables. The crawlers automatically
+send `enable` when connected at an unprivileged EXEC prompt (`hostname>`), and
+request the enable password if IOS XE requires one. The configuration crawlers
+require privileged EXEC (`hostname#`) before proceeding.
 
 PowerShell examples (set `CRAWLER_HOST` and `CRAWLER_USERNAME` to your device
 and account first; password is prompted securely):
@@ -126,7 +128,7 @@ Serial example:
 
 ```powershell
 python -m command_crawlers.vendors.cisco.ios_xe.show_help_crawler `
-  --transport serial --device COM3 --baud 9600
+  --device COM3 --baud 9600
 ```
 
 The show crawler records `show version` and `show switch` output, extracts

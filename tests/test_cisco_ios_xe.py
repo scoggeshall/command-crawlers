@@ -14,6 +14,8 @@ from command_crawlers.vendors.cisco.ios_xe import (
 from command_crawlers.vendors.cisco.ios_xe.common import (
     IOSCommandTimeout,
     classify_response,
+    configure_terminal_display,
+    enter_privileged_exec,
     detect_platform,
     interface_context_prompt,
     parse_existing_physical_interfaces,
@@ -66,9 +68,11 @@ class ScriptedTerminal:
         self.log_path = ""
         self._log = None
         self.commands = []
+        self.sent_values = []
         self.current = "exec"
         self.pager_pending = False
         self.pager_count = 0
+        self.exec_after_help_cancel = False
         self.disconnect_on_next = False
         self.never_prompt = False
         self._pending_output = ""
@@ -85,6 +89,7 @@ class ScriptedTerminal:
             self._log.flush()
 
     def send(self, value):
+        self.sent_values.append(value)
         self.commands.append(value)
         if self.disconnect_on_next:
             self.connected = False
@@ -95,6 +100,9 @@ class ScriptedTerminal:
             self._emit("\r\n  clock            Time and date information\r\n")
             return
         if value == "\x03":
+            if self.exec_after_help_cancel and self.current == "config":
+                self.exec_after_help_cancel = False
+                self.current = "exec"
             if not self.never_prompt:
                 self._emit("\r\nSwitch" + ("(config-if)#" if self.current == "interface" else
                                            "(config)#" if self.current == "config" else "#"))
@@ -110,7 +118,11 @@ class ScriptedTerminal:
             return
         command = value.rstrip("\r")
         self.commands.append(command)
-        if command == "show version":
+        if command in {"terminal length 0", "terminal width 0"}:
+            self._emit("\r\nSwitch#")
+        elif command == "enable":
+            self._emit("\r\nSwitch#")
+        elif command == "show version":
             self._emit("\r\n" + VERSION_FIXTURE + "\r\nSwitch#")
         elif command == "show switch":
             self._emit("\r\n" + SWITCH_FIXTURE + "\r\nSwitch#")
@@ -213,6 +225,21 @@ class IOSXEParsingTests(unittest.TestCase):
 
 
 class IOSXETransportBehaviorTests(unittest.TestCase):
+    def test_terminal_display_is_configured_immediately_in_privileged_exec(self):
+        terminal = ScriptedTerminal()
+        prompt = configure_terminal_display(terminal, parse_prompt(terminal.text))
+        self.assertTrue(prompt.is_privileged)
+        self.assertEqual(terminal.sent_values[:2], [
+            "terminal length 0\r", "terminal width 0\r",
+        ])
+    def test_user_exec_prompt_sends_enable_and_enters_privileged_exec(self):
+        terminal = ScriptedTerminal()
+        terminal._buffer = "Switch>"
+        prompt = parse_prompt(terminal.text)
+        privileged = enter_privileged_exec(terminal, prompt)
+        self.assertEqual(privileged.text, "Switch#")
+        self.assertIn("enable\r", terminal.commands)
+
     def test_help_query_handles_more_and_cancels_the_partial_line(self):
         terminal = ScriptedTerminal()
         with tempfile.TemporaryDirectory() as directory:
@@ -346,6 +373,27 @@ class IOSXECrawlerIntegrationTests(unittest.TestCase):
             {command.rstrip("\r") for command in self.terminal.commands},
             {"show version", "show switch", "configure terminal", "end"},
         )
+
+    def test_configuration_help_reenters_global_config_after_help_returns_to_exec(self):
+        self.terminal.exec_after_help_cancel = True
+        with (
+            patch.object(config_help_crawler, "MAX_HELP_COMMANDS", 2),
+            patch.object(config_help_crawler, "MAX_HELP_DEPTH", 1),
+            patch.object(config_help_crawler, "notify"),
+        ):
+            config_help_crawler._run(self.args, self.terminal, self.prompt)
+
+        self.assertEqual(self.terminal.current, "exec")
+        self.assertEqual(
+            self.terminal.commands.count("configure terminal\r"),
+            2,
+        )
+        output_files = list(Path(self.tempdir.name).rglob("*_config_help.txt"))
+        self.assertEqual(len(output_files), 1)
+        output = output_files[0].read_text(encoding="utf-8")
+        self.assertIn("RECOVERY: help query returned to privileged EXEC", output)
+        self.assertIn("Help queries: 2", output)
+        self.assertNotIn("STOPPED: unexpected configuration prompt transition", output)
 
     def test_configuration_mode_explores_existing_physical_interfaces_only(self):
         with (

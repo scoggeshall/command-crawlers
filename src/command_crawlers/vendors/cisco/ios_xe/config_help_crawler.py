@@ -66,7 +66,25 @@ def _run(args, terminal, original_prompt):
                     unsupported += 1
                 elif status == "privilege-denied":
                     privilege_denied += 1
-                if prompt.host != original_prompt.host or prompt.context != CONFIG_CONTEXT:
+                if prompt.host != original_prompt.host:
+                    failures += 1
+                    append_text(
+                        output_path,
+                        f"\nSTOPPED: unexpected device prompt transition to {prompt.text}\n",
+                    )
+                    break
+                if prompt.context is None and prompt.is_privileged:
+                    append_text(
+                        output_path,
+                        "\nRECOVERY: help query returned to privileged EXEC; "
+                        "re-entering global configuration mode.\n",
+                    )
+                    _, prompt = run_mode_command(terminal, output_path, "configure terminal")
+                if (
+                    prompt.host != original_prompt.host
+                    or prompt.context != CONFIG_CONTEXT
+                    or not prompt.is_privileged
+                ):
                     failures += 1
                     append_text(
                         output_path,

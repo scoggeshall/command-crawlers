@@ -1,6 +1,7 @@
 """Shared, conservative IOS XE terminal and discovery helpers."""
 from __future__ import annotations
 
+import getpass
 import os
 import re
 import time
@@ -383,6 +384,72 @@ def collect_platform(terminal: NativeTerminal, path: str) -> tuple[dict[str, obj
     return metadata, responses[0], responses[1]
 
 
+def _wait_for_enable_result(terminal: NativeTerminal, *, after_length: int, timeout: float = 10.0):
+    """Wait for either an IOS XE prompt or the enable password challenge."""
+    deadline = time.monotonic() + timeout
+    password_re = re.compile(r"(?im)^\s*password\s*:\s*$")
+    while time.monotonic() < deadline:
+        if not terminal.connected:
+            raise ConnectionError("IOS XE session disconnected while entering privileged EXEC.")
+        terminal.pause(100)
+        delta = terminal.text[after_length:] if len(terminal.text) >= after_length else terminal.text
+        if password_re.search(delta.replace("\r", "\n")):
+            return "password", None
+        prompt = parse_prompt(delta)
+        if prompt is not None:
+            if prompt.is_privileged:
+                return "prompt", prompt
+            if re.search(r"(?i)(?:%\s*(?:access denied|authorization failed)|\bauthorization failed\b)", delta):
+                raise PermissionError("IOS XE rejected enable; check the enable password and account privilege.")
+            raise PermissionError(
+                f"IOS XE did not enter privileged EXEC after enable; current prompt is {prompt.text}."
+            )
+    raise IOSCommandTimeout("IOS XE did not respond to the enable command.")
+
+
+def enter_privileged_exec(terminal: NativeTerminal, prompt: IOSPrompt) -> IOSPrompt:
+    """Send enable when connected at user EXEC and handle an optional password prompt."""
+    if prompt.is_privileged:
+        return prompt
+    if prompt.context is not None:
+        raise PermissionError(f"Cannot enter privileged EXEC from configuration context {prompt.text}.")
+    command_start = len(terminal.text)
+    terminal.send("enable\r")
+    result, privileged_prompt = _wait_for_enable_result(
+        terminal, after_length=command_start
+    )
+    if result == "password":
+        password = getpass.getpass("IOS XE enable password: ")
+        if not password:
+            raise PermissionError("No enable password was supplied.")
+        password_start = len(terminal.text)
+        terminal.send(password + "\r")
+        result, privileged_prompt = _wait_for_enable_result(
+            terminal, after_length=password_start
+        )
+    if privileged_prompt is None or not privileged_prompt.is_privileged:
+        raise PermissionError("IOS XE did not reach privileged EXEC.")
+    return privileged_prompt
+
+
+def configure_terminal_display(terminal: NativeTerminal, prompt: IOSPrompt) -> IOSPrompt:
+    """Disable IOS XE paging and widen the terminal for this session."""
+    if prompt.context is not None or not prompt.is_privileged:
+        raise PermissionError("Terminal display setup requires privileged EXEC mode.")
+    for command in ("terminal length 0", "terminal width 0"):
+        start_length = len(terminal.text)
+        start_rx = terminal._last_rx
+        terminal.send(command + "\r")
+        prompt = wait_for_prompt(
+            terminal,
+            after_length=start_length,
+            after_rx=start_rx,
+            timeout=10.0,
+        )
+        if prompt.context is not None or not prompt.is_privileged:
+            raise IOSUnexpectedPrompt(f"Unexpected prompt after {command!r}: {prompt.text}")
+    return prompt
+
 def confirm_and_connect(args: object, title: str, message: str, word: str):
     """Connect, establish an empty prompt, and require the crawler confirmation."""
     from command_crawlers.common.runtime import NativeTerminal, confirm_prompt, notify
@@ -421,6 +488,8 @@ def confirm_and_connect(args: object, title: str, message: str, word: str):
         if response is None or response.strip().upper() != word:
             terminal.close()
             return None, None
+        prompt = enter_privileged_exec(terminal, prompt)
+        prompt = configure_terminal_display(terminal, prompt)
         return terminal, prompt
     except Exception as exc:
         terminal.close()

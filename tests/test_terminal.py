@@ -18,5 +18,9 @@ class TerminalBufferTests(unittest.TestCase):
         self.terminal._buffer = "\x1b[32mSwitch#\x1b[0m"
         self.assertEqual(self.terminal.text, "Switch#")
 
+    def test_backspaces_and_carriage_returns_render_as_terminal_output(self):
+        self.terminal._buffer = "Switch#\r\n--More--\b\b\b\b\b\b\b\b        \b\b\b\b\b\b\b\bUptime"
+        self.assertEqual(self.terminal.text, "Switch#\nUptime")
+
 if __name__ == "__main__":
     unittest.main()
