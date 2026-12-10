@@ -439,7 +439,7 @@ def configure_terminal_display(terminal: NativeTerminal, prompt: IOSPrompt) -> I
     for command in ("terminal length 0", "terminal width 0"):
         start_length = len(terminal.text)
         start_rx = terminal._last_rx
-        terminal.send(command + "\\r")
+        terminal.send(command + "\r")
         prompt = wait_for_prompt(
             terminal,
             after_length=start_length,
