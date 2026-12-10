@@ -373,7 +373,7 @@ class IOSXECrawlerIntegrationTests(unittest.TestCase):
 
         self.assertEqual(self.terminal.current, "exec")
         self.assertEqual(
-            sum(command.rstrip("\r") == "configure terminal" for command in self.terminal.commands),
+            self.terminal.commands.count("configure terminal\r"),
             2,
         )
         output_files = list(Path(self.tempdir.name).rglob("*_config_help.txt"))
