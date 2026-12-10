@@ -432,6 +432,24 @@ def enter_privileged_exec(terminal: NativeTerminal, prompt: IOSPrompt) -> IOSPro
     return privileged_prompt
 
 
+def configure_terminal_display(terminal: NativeTerminal, prompt: IOSPrompt) -> IOSPrompt:
+    """Disable IOS XE paging and widen the terminal for this session."""
+    if prompt.context is not None or not prompt.is_privileged:
+        raise PermissionError("Terminal display setup requires privileged EXEC mode.")
+    for command in ("terminal length 0", "terminal width 0"):
+        start_length = len(terminal.text)
+        start_rx = terminal._last_rx
+        terminal.send(command + "\\r")
+        prompt = wait_for_prompt(
+            terminal,
+            after_length=start_length,
+            after_rx=start_rx,
+            timeout=10.0,
+        )
+        if prompt.context is not None or not prompt.is_privileged:
+            raise IOSUnexpectedPrompt(f"Unexpected prompt after {command!r}: {prompt.text}")
+    return prompt
+
 def confirm_and_connect(args: object, title: str, message: str, word: str):
     """Connect, establish an empty prompt, and require the crawler confirmation."""
     from command_crawlers.common.runtime import NativeTerminal, confirm_prompt, notify
@@ -471,6 +489,7 @@ def confirm_and_connect(args: object, title: str, message: str, word: str):
             terminal.close()
             return None, None
         prompt = enter_privileged_exec(terminal, prompt)
+        prompt = configure_terminal_display(terminal, prompt)
         return terminal, prompt
     except Exception as exc:
         terminal.close()
