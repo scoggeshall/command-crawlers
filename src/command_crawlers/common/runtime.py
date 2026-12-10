@@ -7,6 +7,7 @@ import getpass
 import os
 import re
 import socket
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -48,6 +49,41 @@ def notify(message: str, title: str = "Crawler") -> None:
     print(f"\n[{title}]\n{message}")
 
 
+
+def render_terminal_text(raw: str) -> str:
+    """Render terminal control characters into readable transcript text."""
+    raw = re.sub(
+        r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))",
+        "",
+        raw,
+    )
+    rows: list[list[str]] = [[]]
+    column = 0
+    for char in raw:
+        if char == "\r":
+            column = 0
+        elif char == "\n":
+            rows.append([])
+            column = 0
+        elif char == "\b":
+            column = max(0, column - 1)
+        elif char == "\t":
+            for _ in range(8 - (column % 8)):
+                if column < len(rows[-1]):
+                    rows[-1][column] = " "
+                else:
+                    rows[-1].append(" ")
+                column += 1
+        elif char >= " " and char != "\x7f":
+            if column < len(rows[-1]):
+                rows[-1][column] = char
+            else:
+                rows[-1].extend(" " for _ in range(column - len(rows[-1])))
+                rows[-1].append(char)
+            column += 1
+    return "\n".join("".join(row).rstrip() for row in rows)
+
+
 def confirm_prompt(
     message: str, title: str = "Crawler", default: str = "", *unused: Any,
     args: Any = None,
@@ -80,6 +116,7 @@ class NativeTerminal:
         self.log_path = ""
         self.logging = False
         self._log = None
+        self._raw_log = None
         self.rows = 1000
         self.columns = 240
 
@@ -197,9 +234,11 @@ class NativeTerminal:
         if not decoded:
             return
         self._buffer += decoded
-        if self.logging and self._log:
-            self._log.write(decoded)
-            self._log.flush()
+        if self.logging and self._raw_log:
+            self._raw_log.write(decoded)
+            self._raw_log.flush()
+        sys.stdout.write(decoded)
+        sys.stdout.flush()
         if len(self._buffer) > self.MAX_BUFFER_CHARS:
             self._buffer = self._buffer[-self.RETAIN_BUFFER_CHARS:]
 
@@ -235,11 +274,7 @@ class NativeTerminal:
 
     @property
     def text(self) -> str:
-        return re.sub(
-            r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))",
-            "",
-            self._buffer,
-        )
+        return render_terminal_text(self._buffer)
 
     @property
     def lines(self) -> list[str]:
@@ -269,17 +304,21 @@ class NativeTerminal:
         if not self.log_path:
             raise RuntimeError("Set log_path before starting output capture.")
         Path(self.log_path).parent.mkdir(parents=True, exist_ok=True)
-        self._log = open(self.log_path, "a", encoding="utf-8", errors="replace")
+        raw_path = Path(self.log_path)
+        raw_path = raw_path.with_name(f"{raw_path.stem}.raw{raw_path.suffix}")
+        self._raw_log = open(raw_path, "a", encoding="utf-8", errors="replace")
         self.logging = True
 
     def stop_log(self) -> None:
         self.logging = False
-        log_file, self._log = self._log, None
-        if log_file:
+        raw_file, self._raw_log = self._raw_log, None
+        if raw_file:
             try:
-                log_file.flush()
+                raw_file.flush()
             finally:
-                log_file.close()
+                raw_file.close()
+        if self.log_path:
+            Path(self.log_path).write_text(self.text, encoding="utf-8", errors="replace")
 
     def close(self) -> None:
         failure = None
