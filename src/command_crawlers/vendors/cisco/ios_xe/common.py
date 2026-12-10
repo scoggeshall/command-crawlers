@@ -461,7 +461,6 @@ def confirm_and_connect(args: object, title: str, message: str, word: str):
                     after_rx=start_rx,
                     timeout=4,
                 )
-        prompt = enter_privileged_exec(terminal, prompt)
         response = confirm_prompt(
             message + f"\n\nType {word} to continue.",
             title,
@@ -471,6 +470,7 @@ def confirm_and_connect(args: object, title: str, message: str, word: str):
         if response is None or response.strip().upper() != word:
             terminal.close()
             return None, None
+        prompt = enter_privileged_exec(terminal, prompt)
         return terminal, prompt
     except Exception as exc:
         terminal.close()
