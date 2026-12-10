@@ -226,7 +226,7 @@ class IOSXETransportBehaviorTests(unittest.TestCase):
         prompt = configure_terminal_display(terminal, parse_prompt(terminal.text))
         self.assertTrue(prompt.is_privileged)
         self.assertEqual(terminal.commands[:2], [
-            "terminal length 0\\r", "terminal width 0\\r",
+            "terminal length 0\r", "terminal width 0\\r",
         ])
     def test_user_exec_prompt_sends_enable_and_enters_privileged_exec(self):
         terminal = ScriptedTerminal()
