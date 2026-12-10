@@ -11,6 +11,7 @@ application is required.
 - `src/command_crawlers/vendors/apc/nmc/` — APC NMC help crawler.
 - `src/command_crawlers/vendors/extreme/switch_engine/` — Switch Engine help and configuration-context crawlers.
 - `src/command_crawlers/vendors/extreme/fabric_engine/` — Fabric Engine help, configuration-context, and baseline verification crawlers.
+- `src/command_crawlers/vendors/cisco/ios_xe/` — IOS XE show-help, configuration-help, and configuration-mode discovery crawlers.
 - `src/command_crawlers/vendors/ubiquiti/` — Ubiquiti BusyBox help collector.
 - `outputs/` — generated results.
 
@@ -94,6 +95,73 @@ python -m command_crawlers.vendors.extreme.fabric_engine.config_help_crawler `
 | Fabric Engine configuration context | `command_crawlers.vendors.extreme.fabric_engine.config_mode_crawler` |
 | Fabric Engine show help | `command_crawlers.vendors.extreme.fabric_engine.show_help_crawler` |
 | Ubiquiti | `command_crawlers.vendors.ubiquiti.help_collector` |
+| Cisco IOS XE show help | `command_crawlers.vendors.cisco.ios_xe.show_help_crawler` |
+| Cisco IOS XE configuration help | `command_crawlers.vendors.cisco.ios_xe.config_help_crawler` |
+| Cisco IOS XE configuration mode | `command_crawlers.vendors.cisco.ios_xe.config_mode_crawler` |
+
+### Cisco IOS XE crawlers
+
+The IOS XE crawlers use the shared Paramiko/pySerial runtime. SSH host-key
+checking remains enabled by default; add the switch host key to the user's
+known-hosts file before connecting. Provide credentials through the normal
+username/password prompt or existing runtime environment variables. The
+configuration crawlers require a privileged EXEC prompt (`hostname#`); they
+refuse to enter configuration mode from an unprivileged (`>`) prompt.
+
+PowerShell examples (set `CRAWLER_HOST` and `CRAWLER_USERNAME` to your device
+and account first; password is prompted securely):
+
+```powershell
+python -m command_crawlers.vendors.cisco.ios_xe.show_help_crawler `
+  --transport ssh --host $env:CRAWLER_HOST --username $env:CRAWLER_USERNAME
+
+python -m command_crawlers.vendors.cisco.ios_xe.config_help_crawler `
+  --transport ssh --host $env:CRAWLER_HOST --username $env:CRAWLER_USERNAME
+
+python -m command_crawlers.vendors.cisco.ios_xe.config_mode_crawler `
+  --transport ssh --host $env:CRAWLER_HOST --username $env:CRAWLER_USERNAME
+```
+
+Serial example:
+
+```powershell
+python -m command_crawlers.vendors.cisco.ios_xe.show_help_crawler `
+  --transport serial --device COM3 --baud 9600
+```
+
+The show crawler records `show version` and `show switch` output, extracts
+platform/version/image and available stack-member state, then recursively asks
+`show ... ?` within depth and query limits. Unsupported and privilege-denied
+responses are recorded and do not by themselves stop traversal. IOS XE pager
+prompts are continued with a space. The configuration-help crawler enters
+configuration mode only to ask `?`; discovered configuration commands are not
+entered. The configuration-mode crawler obtains the physical interface list
+from `show ip interface brief`, explores only recognized existing physical
+interfaces (up to 32) and uses `exit`/`end` only for mode navigation. Help
+traversal is bounded by a depth limit of 5 and a maximum of 500 queries per
+crawler run.
+
+These crawlers do not issue configuration statements, save/commit, or alter
+terminal paging settings. If a timeout or unexpected prompt prevents confirming
+the return to EXEC, inspect the session before reusing it. The crawler cannot
+guarantee access to help hidden by privilege, platform/release differences, or
+device authorization. Stack information is recorded as reported by IOS XE; a
+stack member being `Ready` does not mean every command exists on that member.
+
+For the first physical-device trial, verify the switch host key and configure
+the management address and an account that lands at a privileged EXEC prompt:
+
+```powershell
+$env:CRAWLER_HOST = "<switch-management-address>"
+$env:CRAWLER_USERNAME = "<privileged-username>"
+python -m command_crawlers.vendors.cisco.ios_xe.show_help_crawler `
+  --transport ssh --host $env:CRAWLER_HOST --username $env:CRAWLER_USERNAME `
+  --output-dir .\outputs
+```
+
+Confirm the interactive `SHOWCRAWL` prompt, then inspect the output and
+platform/stack metadata before trying either configuration discovery crawler.
+No crawler has been validated against physical hardware by the unit tests.
 
 ### Behavior and confirmation
 
@@ -134,7 +202,8 @@ lab, or decommissioned device, and verify its state afterward.
 
 Results are written under the repository's `outputs/` directory, grouped by
 vendor, family, and crawler type, for example
-`outputs/extreme/fabric_engine/show_help/` or `outputs/apc/nmc/help/`.
+`outputs/extreme/fabric_engine/show_help/`, `outputs/apc/nmc/help/`, or
+`outputs/cisco/ios_xe/show_help/`.
 Files contain a timestamp, hostname, and crawler suffix. Concurrent or repeated
 runs with the same filename receive a numbered suffix instead of overwriting
 earlier results. Fabric configuration crawlers use per-run temporary capture
