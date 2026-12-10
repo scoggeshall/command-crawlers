@@ -118,6 +118,15 @@ class TerminalStreamTests(unittest.TestCase):
         second = project_output("vendor", args=terminal_args(output_dir="second"))
         self.assertNotEqual(first, second)
 
+    def test_serial_is_default_transport_and_ssh_can_be_selected(self):
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(parse_args([]).transport, "serial")
+            self.assertEqual(parse_args(["--transport", "ssh"]).transport, "ssh")
+
+    def test_transport_environment_variable_overrides_default(self):
+        with patch.dict("os.environ", {"CRAWLER_TRANSPORT": "ssh"}, clear=True):
+            self.assertEqual(parse_args([]).transport, "ssh")
+
     def test_parser_supports_serial_settings(self):
         args = parse_args([
             "--transport", "serial", "--device", "COM4", "--baud", "19200",
